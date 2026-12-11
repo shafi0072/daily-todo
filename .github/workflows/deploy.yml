@@ -1,0 +1,38 @@
+name: Deploy to thunderbase
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name in lower case
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          build-args: COMMIT_SHA=${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+      - name: Deploy
+        env:
+          TB_TOKEN: ${{ secrets.TB_TOKEN }}
+          TB_PROJECT: ${{ secrets.TB_PROJECT }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          jq -n --arg image "$IMAGE@$DIGEST" --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" --arg message "$MESSAGE" \
+            '{image: $image, commitSha: $sha, branch: $branch, message: $message}' > body.json
+          curl --fail-with-body -sS -X POST "https://app.thunderbase.io/api/projects/$TB_PROJECT/deploy" \
+            -H "Authorization: Bearer $TB_TOKEN" -H "Content-Type: application/json" --data @body.json

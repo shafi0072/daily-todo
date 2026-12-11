@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily todo</title>
+<style>
+  :root { --bg: #0a0a0a; --panel: #111; --line: #232323; --ink: #ededed; --muted: #8f8f8f; --acc: #fdb602; --bad: #f87171; --good: #4ade80; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 40px 16px 80px; }
+  h1 { margin: 0; font: 600 24px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: -0.03em; }
+  h1::before { content: "> "; color: var(--acc); }
+  .sub { margin: 6px 0 24px; color: var(--muted); font-size: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 6px; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  input[type=text], input[type=email], input[type=password] { height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; width: 100%; }
+  input:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(253,182,2,.15); }
+  button { height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  button.primary { border: 0; background: linear-gradient(180deg, #ffe104, #fe9a01); color: #0a0a0a; }
+  button:disabled { opacity: .6; cursor: default; }
+  button.link { height: auto; padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .note { font-size: 13px; color: var(--muted); min-height: 20px; }
+  .note.bad { color: var(--bad); } .note.good { color: var(--good); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .day { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 12px; }
+  .day b { font: 600 15px ui-monospace, Menlo, monospace; }
+  .day button { width: 40px; padding: 0; }
+  ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li.done span { color: var(--muted); text-decoration: line-through; }
+  li input { width: 18px; height: 18px; accent-color: var(--acc); flex: none; }
+  li button { height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--muted); }
+  .empty { padding: 26px 14px; text-align: center; color: var(--muted); font-size: 14px; }
+  .count { margin-top: 10px; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  footer { margin-top: 36px; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  footer a { color: var(--acc); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Daily todo</h1>
+    <button id="signout" class="link" hidden>Sign out</button>
+  </div>
+
+  <section id="auth" hidden>
+    <p class="sub">A list for each day. Sign in to see yours.</p>
+    <form id="auth-form" class="card" novalidate>
+      <label>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="At least 12 characters" required></label>
+      <button class="primary" id="auth-go">Sign in</button>
+      <div id="auth-note" class="note" role="status"></div>
+      <button type="button" class="link" id="auth-switch">New here? Create an account</button>
+    </form>
+    <form id="verify-form" class="card" hidden novalidate>
+      <div>We sent a 6-digit code to <b id="verify-email"></b>.</div>
+      <label>Code<input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+      <button class="primary">Confirm email</button>
+      <div id="verify-note" class="note" role="status"></div>
+      <div class="row"><button type="button" class="link" id="resend">Send a new code</button><button type="button" class="link" id="verify-back">Use another email</button></div>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <p class="sub" id="who"></p>
+    <form id="add-form" class="row">
+      <input id="title" type="text" maxlength="200" placeholder="What needs doing?" aria-label="New todo" autocomplete="off">
+      <button class="primary">Add</button>
+    </form>
+    <div class="day">
+      <button id="prev" aria-label="The day before">&larr;</button>
+      <b id="day-label"></b>
+      <button id="next" aria-label="The day after">&rarr;</button>
+    </div>
+    <ul id="list" aria-live="polite"></ul>
+    <div class="count" id="count"></div>
+    <div id="app-note" class="note bad" role="alert"></div>
+  </section>
+
+  <footer>Runs on <a href="https://thunderbase.io">thunderbase</a>: Postgres, Auth and a deploy from Git. <span id="commit"></span></footer>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
